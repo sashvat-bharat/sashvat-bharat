@@ -1,5 +1,12 @@
 import type { Metadata, Viewport } from 'next';
-import { Geist, Geist_Mono, Libre_Baskerville, Manrope, Rethink_Sans } from 'next/font/google';
+import {
+  Geist,
+  Geist_Mono,
+  Inter,
+  Libre_Baskerville,
+  Manrope,
+  Rethink_Sans,
+} from 'next/font/google';
 import localFont from 'next/font/local';
 import { cookies } from 'next/headers';
 import Footer from '@/components/layout/Footer';
@@ -18,6 +25,7 @@ const libreBaskerville = Libre_Baskerville({
 });
 const geistSans = Geist({ variable: '--font-geist-sans', subsets: ['latin'] });
 const geistMono = Geist_Mono({ variable: '--font-geist-mono', subsets: ['latin'] });
+const inter = Inter({ variable: '--font-inter', subsets: ['latin'] });
 const rethinkSans = Rethink_Sans({ variable: '--font-rethink-sans', subsets: ['latin'] });
 const manrope = Manrope({ variable: '--font-manrope', subsets: ['latin'] });
 const departureMono = localFont({
@@ -201,7 +209,7 @@ export default async function RootLayout({
       </head>
       <body
         suppressHydrationWarning={true}
-        className={`${geistSans.variable} ${geistMono.variable} ${rethinkSans.variable} ${manrope.variable} ${libreBaskerville.variable} ${departureMono.variable}`}
+        className={`${geistSans.variable} ${geistMono.variable} ${inter.variable} ${rethinkSans.variable} ${manrope.variable} ${libreBaskerville.variable} ${departureMono.variable}`}
       >
         <ThemeProvider initialTheme={initialTheme}>
           <div style={{ display: 'flex', flexDirection: 'column', minHeight: '100vh' }}>

@@ -1455,9 +1455,9 @@ class HtmlRenderer {
       case 'math_block': {
         const latexAttr = escapeHtml(node.content);
         try {
-          return `<div class="${this.prefix}-math-display" data-latex="${latexAttr}"><div class="${this.prefix}-math-body">${katex.renderToString(node.content, { displayMode: true, throwOnError: false })}</div></div>`;
+          return `<div class="${this.prefix}-math-display" data-latex="${latexAttr}">${katex.renderToString(node.content, { displayMode: true, throwOnError: false })}</div>`;
         } catch (_e) {
-          return `<div class="${this.prefix}-math-display" data-latex="${latexAttr}"><div class="${this.prefix}-math-body">${escapeHtml(node.content)}</div></div>`;
+          return `<div class="${this.prefix}-math-display" data-latex="${latexAttr}">${escapeHtml(node.content)}</div>`;
         }
       }
       case 'empty':
@@ -1567,7 +1567,8 @@ class HtmlRenderer {
     });
     const tbody = bodyRows.length > 0 ? `<tbody>\n${bodyRows.join('\n')}\n</tbody>` : '';
 
-    return `<table class="${this.prefix}-table">\n${thead}\n${tbody}\n</table>`;
+    // The wrapper is the horizontal scroll container, so wide tables never blow out the page.
+    return `<div class="${this.prefix}-table-wrap"><table class="${this.prefix}-table">\n${thead}\n${tbody}\n</table></div>`;
   }
 
   private renderDefinitionList(node: DefinitionListNode): string {
@@ -1591,7 +1592,7 @@ class HtmlRenderer {
       })
       .join('\n');
 
-    return `\n<section class="${this.prefix}-footnotes" role="doc-endnotes">\n<hr />\n<ol>\n${items}\n</ol>\n</section>`;
+    return `\n<section class="${this.prefix}-footnotes" role="doc-endnotes">\n<ol>\n${items}\n</ol>\n</section>`;
   }
 
   // ── Inline rendering ─────────────────────────────────────────────────────

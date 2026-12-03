@@ -26,7 +26,7 @@ const LABELS = [
   'AUTONOMOUS AGENTS',
   'REASONING ENGINES',
   'RECURSIVE LANGUAGE MODELS',
-  'RECURSIVE SELF IMPROVEMENT'
+  'RECURSIVE SELF IMPROVEMENT',
 ] as const;
 
 interface Palette {
@@ -71,12 +71,10 @@ const TAG_PAD_X = 8;
 const TAG_STEM = 14;
 const MARKER = 9;
 
-/** Arcs never rise above this fraction of the stage, keeping the headline clear. */
-const ARC_MAX_HEIGHT = 0.44;
-/** Candidates tried per arc when placing it (higher = more even scatter). */
-const PLACEMENT_CANDIDATES = 28;
+/** Candidates tried per arc when placing it (higher = cleaner blue-noise separation). */
+const PLACEMENT_CANDIDATES = 48;
 /** Target spacing between nodes along an arc, in px. */
-const NODE_SPACING = 120;
+const NODE_SPACING = 115;
 /** Nodes fade in/out over this many px at each end of their arc. */
 const END_FADE_PX = 44;
 
@@ -85,6 +83,9 @@ interface Arc {
   cy: number;
   rx: number;
   ry: number;
+  rot: number;
+  cosR: number;
+  sinR: number;
   len: number;
 }
 
@@ -160,49 +161,144 @@ export default function ArcFieldBackground({ children }: { children: ReactNode }
     document.fonts?.load(`11px ${family}`).catch(() => {});
 
     /**
-     * Best-candidate (Mitchell) sampling over (horizontal position, size): each new arc is
-     * the candidate farthest from every arc already placed, which yields an even, blue-noise
-     * scatter with varied sizes and no near-coincident rings.
+     * Blue-noise (Mitchell) sampling scored in actual 2D stage coordinates: each new arc
+     * maximizes minimum curve-to-curve and apex separation from existing arcs, spreads
+     * evenly across the stage and flanks, and parts softly around the central hero text.
      */
+    function arcPoint(
+      cx: number,
+      cy: number,
+      rx: number,
+      ry: number,
+      cosR: number,
+      sinR: number,
+      t: number,
+    ) {
+      const ang = Math.PI * (1 + t);
+      const lx = rx * Math.cos(ang);
+      const ly = ry * Math.sin(ang);
+      return {
+        x: cx + lx * cosR - ly * sinR,
+        y: cy + lx * sinR + ly * cosR,
+      };
+    }
+
     function buildScene() {
       const rand = mulberry32(0x5a5bb);
-      const count = clamp(Math.round(w / 95), 8, 16);
-      const rMin = Math.max(w * 0.07, 60);
-      const rMax = Math.max(w * 0.3, 220);
-      const yCap = h * ARC_MAX_HEIGHT;
+      const count = clamp(Math.round(w / 85), 9, 17);
+      const rMin = Math.max(w * 0.06, 54);
+      const rMax = Math.max(w * 0.28, 190);
+      const diag = Math.hypot(w, h) || 1;
 
-      const placed: { u: number; v: number }[] = [];
-      arcs = [];
+      // Central headline/CTA region that arcs should softly frame rather than crowd.
+      const heroHalfW = Math.min(w * 0.27, 290);
+      const hx0 = w * 0.5 - heroHalfW;
+      const hx1 = w * 0.5 + heroHalfW;
+      const hy0 = h * 0.2;
+      const hy1 = h * 0.65;
+
+      const sampleTs = [0.08, 0.22, 0.36, 0.5, 0.64, 0.78, 0.92];
+      type Candidate = Arc & { pts: { x: number; y: number }[] };
+      const placed: Candidate[] = [];
+
       for (let i = 0; i < count; i++) {
-        let best = { u: 0.5, v: 0.5 };
-        let bestScore = -1;
+        // Stratify horizontal bands slightly on early arcs so full width fills evenly.
+        const stratumMin = i < 6 ? (i / 6) * 0.88 + 0.04 : 0.04;
+        const stratumMax = i < 6 ? ((i + 1) / 6) * 0.88 + 0.04 : 0.96;
+
+        let best: Candidate | null = null;
+        let bestScore = Number.NEGATIVE_INFINITY;
+
         for (let k = 0; k < PLACEMENT_CANDIDATES; k++) {
-          const u = 0.02 + 0.96 * rand();
-          const v = rand();
-          let score = placed.length ? Number.POSITIVE_INFINITY : rand();
-          for (const p of placed) {
-            const du = u - p.u;
-            const dv = (v - p.v) * 0.7;
-            score = Math.min(score, du * du + dv * dv);
+          const u =
+            k < 10 && i < 6
+              ? stratumMin + (stratumMax - stratumMin) * rand()
+              : 0.04 + 0.92 * rand();
+          const sizeNorm = rand();
+          const rx = rMin + (rMax - rMin) * sizeNorm ** 1.15;
+          const ry = rx * (0.56 + rand() * 0.38);
+
+          // Flanks can rise higher to frame the hero; center stays anchored lower.
+          const flank = Math.abs(u - 0.5) * 2; // 0 at center, ~1 at edges
+          const cyMin = flank > 0.45 ? h * 0.48 : h * 0.74;
+          const cyMax = h * 1.12;
+          const cy = cyMin + (cyMax - cyMin) * rand();
+          const cx = w * u;
+
+          const maxTilt = 0.17 * (1 - 0.45 * sizeNorm);
+          const rot = (rand() - 0.5) * 2 * maxTilt;
+          const cosR = Math.cos(rot);
+          const sinR = Math.sin(rot);
+
+          const pts = sampleTs.map((t) => arcPoint(cx, cy, rx, ry, cosR, sinR, t));
+
+          // Ensure the arc is meaningfully visible inside the stage bounds.
+          let insideCount = 0;
+          let heroPenalty = 0;
+          for (const pt of pts) {
+            if (pt.x >= w * 0.03 && pt.x <= w * 0.97 && pt.y >= h * 0.12 && pt.y <= h * 0.96) {
+              insideCount++;
+            }
+            if (pt.x > hx0 && pt.x < hx1 && pt.y > hy0 && pt.y < hy1) {
+              const dxCenter = 1 - Math.abs(pt.x - w * 0.5) / heroHalfW;
+              const dyCenter = 1 - Math.abs(pt.y - (hy0 + hy1) * 0.5) / ((hy1 - hy0) * 0.5);
+              heroPenalty += Math.max(0, dxCenter) * Math.max(0, dyCenter) * 0.35;
+            }
           }
+          if (insideCount < 4) continue;
+
+          let minCurveD2 = Number.POSITIVE_INFINITY;
+          let minApexD2 = Number.POSITIVE_INFINITY;
+          if (placed.length === 0) {
+            minCurveD2 = 0.25 + rand() * 0.05;
+            minApexD2 = 0.25;
+          } else {
+            const apex = pts[3];
+            for (const p of placed) {
+              const pApex = p.pts[3];
+              const adx = (apex.x - pApex.x) / diag;
+              const ady = (apex.y - pApex.y) / diag;
+              minApexD2 = Math.min(minApexD2, adx * adx + ady * ady);
+
+              for (const pt of pts) {
+                for (const ppt of p.pts) {
+                  const dx = (pt.x - ppt.x) / diag;
+                  const dy = (pt.y - ppt.y) / diag;
+                  minCurveD2 = Math.min(minCurveD2, dx * dx + dy * dy);
+                }
+              }
+            }
+          }
+
+          const score = Math.sqrt(minCurveD2) + 0.65 * Math.sqrt(minApexD2) - heroPenalty;
           if (score > bestScore) {
             bestScore = score;
-            best = { u, v };
+            best = {
+              cx,
+              cy,
+              rx,
+              ry,
+              rot,
+              cosR,
+              sinR,
+              len: halfEllipseLength(rx, ry),
+              pts,
+            };
           }
         }
-        placed.push(best);
-        const rx = rMin + (rMax - rMin) * best.v ** 1.2;
-        const ry = Math.min(rx * (0.82 + rand() * 0.3), yCap);
-        arcs.push({ cx: w * best.u, cy: h, rx, ry, len: halfEllipseLength(rx, ry) });
+
+        if (best) placed.push(best);
       }
+
+      arcs = placed.map(({ pts: _pts, ...arc }) => arc);
 
       // Nodes: evenly spaced along each arc, one constant speed per arc so the spacing holds.
       dots = [];
       arcs.forEach((a, ai) => {
-        const n = clamp(Math.round(a.len / NODE_SPACING), 3, 9);
+        const n = clamp(Math.round(a.len / NODE_SPACING), 3, 8);
         const phase = rand();
         const dir = rand() < 0.5 ? -1 : 1;
-        const speed = ((14 + rand() * 22) / a.len) * dir; // 14–36 px/s along the arc
+        const speed = ((14 + rand() * 20) / a.len) * dir; // 14–34 px/s along the arc
         for (let j = 0; j < n; j++) {
           const big = rand() < 0.08;
           dots.push({
@@ -225,11 +321,22 @@ export default function ArcFieldBackground({ children }: { children: ReactNode }
     function place(dot: Dot) {
       const a = arcs[dot.arc];
       const ang = Math.PI * (1 + dot.t);
-      dot.x = a.cx + a.rx * Math.cos(ang);
-      dot.y = a.cy + a.ry * Math.sin(ang);
-      // Fade near the arc ends so the wrap-around is invisible.
+      const lx = a.rx * Math.cos(ang);
+      const ly = a.ry * Math.sin(ang);
+      dot.x = a.cx + lx * a.cosR - ly * a.sinR;
+      dot.y = a.cy + lx * a.sinR + ly * a.cosR;
+      // Fade near the arc ends and canvas borders so entry/exit is seamless.
       const fade = END_FADE_PX / a.len;
-      dot.alpha = Math.min(1, dot.t / fade, (1 - dot.t) / fade);
+      const endAlpha = Math.min(1, dot.t / fade, (1 - dot.t) / fade);
+      const edgePad = 24;
+      const edgeAlpha = Math.min(
+        1,
+        dot.x / edgePad,
+        (w - dot.x) / edgePad,
+        dot.y / edgePad,
+        (h - dot.y) / edgePad,
+      );
+      dot.alpha = Math.max(0, Math.min(endAlpha, edgeAlpha));
     }
 
     function resize(width: number, height: number) {
@@ -313,10 +420,11 @@ export default function ArcFieldBackground({ children }: { children: ReactNode }
           const pool = dots.filter(
             (d) =>
               d.alpha > 0.9 &&
-              d.y > h * 0.68 &&
+              d.y > h * 0.16 &&
               d.y < h * 0.88 &&
-              d.x > w * 0.1 &&
-              d.x < w * 0.78 &&
+              d.x > w * 0.08 &&
+              d.x < w * 0.88 &&
+              !(d.x > w * 0.26 && d.x < w * 0.74 && d.y > h * 0.22 && d.y < h * 0.66) &&
               !tags.some((t) => t.dot === d),
           );
           if (pool.length) spawnTag(pool[Math.floor(Math.random() * pool.length)], now);
@@ -388,8 +496,8 @@ export default function ArcFieldBackground({ children }: { children: ReactNode }
       g.setLineDash([2, 6]);
       g.beginPath();
       for (const a of arcs) {
-        g.moveTo(a.cx + a.rx, a.cy);
-        g.ellipse(a.cx, a.cy, a.rx, a.ry, 0, 0, Math.PI, true);
+        g.moveTo(a.cx + a.rx * a.cosR, a.cy + a.rx * a.sinR);
+        g.ellipse(a.cx, a.cy, a.rx, a.ry, a.rot, 0, Math.PI, true);
       }
       g.stroke();
       g.setLineDash([]);
@@ -481,7 +589,6 @@ export default function ArcFieldBackground({ children }: { children: ReactNode }
   return (
     <div className='arcfield-stage'>
       <div ref={layerRef} className='arcfield-layer' aria-hidden='true'>
-        <div className='arcfield-glow' />
         <canvas ref={canvasRef} className='arcfield-canvas' />
       </div>
       <div className='arcfield-content'>{children}</div>
