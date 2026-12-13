@@ -194,9 +194,20 @@ export default function ArticleContent({ htmlContent }: ArticleContentProps) {
       }
     };
 
+    const onMediaError = (event: Event) => {
+      if (
+        event.target instanceof HTMLImageElement &&
+        event.target.classList.contains('md-link-favicon')
+      ) {
+        event.target.remove();
+      }
+    };
+
     root.addEventListener('click', onClick);
+    root.addEventListener('error', onMediaError, true);
     return () => {
       root.removeEventListener('click', onClick);
+      root.removeEventListener('error', onMediaError, true);
       for (const timer of resetTimers.values()) window.clearTimeout(timer);
       setVideoMounts([]);
     };

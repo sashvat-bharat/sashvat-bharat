@@ -419,6 +419,26 @@ function inferVideoMimeType(url: string): string | undefined {
   return VIDEO_MIME_MAP[getUrlExtension(url)];
 }
 
+/** Extract hostname from an external http(s) URL, or null for internal/local links */
+function getExternalLinkHostname(href: string): string | null {
+  if (!/^https?:\/\//i.test(href)) return null;
+  try {
+    const parsed = new URL(href);
+    const host = parsed.hostname.toLowerCase();
+    if (
+      !host?.includes('.') ||
+      host === 'localhost' ||
+      host === '127.0.0.1' ||
+      host === '0.0.0.0'
+    ) {
+      return null;
+    }
+    return host;
+  } catch {
+    return null;
+  }
+}
+
 /** Block dangerous URI schemes while allowing local, relative, and standard web URLs */
 function sanitizeMediaUrl(url: string): string {
   const trimmed = url.trim();
@@ -2142,7 +2162,15 @@ class HtmlRenderer {
         const title = node.title ? ` title="${escapeHtml(node.title)}"` : '';
         const isAnchor = node.href.startsWith('#');
         const targetAttr = isAnchor ? '' : ' target="_blank" rel="noopener noreferrer"';
-        return `<a href="${escapeHtml(node.href)}"${title}${targetAttr}>${this.renderInlines(node.children)}</a>`;
+        const hasMediaChild = node.children.some(
+          (child) => child.type === 'image' || child.type === 'video',
+        );
+        const hostname = !hasMediaChild ? getExternalLinkHostname(node.href) : null;
+        const classAttr = hostname ? ` class="${this.prefix}-ext-link"` : '';
+        const faviconHtml = hostname
+          ? `<img class="${this.prefix}-link-favicon" src="https://www.google.com/s2/favicons?domain=${escapeHtml(hostname)}&amp;sz=32" alt="" width="14" height="14" loading="lazy" decoding="async" aria-hidden="true" />`
+          : '';
+        return `<a href="${escapeHtml(node.href)}"${classAttr}${title}${targetAttr}>${faviconHtml}${this.renderInlines(node.children)}</a>`;
       }
       case 'image':
         return this.renderImageTag(node, true);

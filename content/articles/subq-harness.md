@@ -4,7 +4,7 @@ tags:
   - "SubQ Harness"
   - "Agent Accelerator"
 title: "Unveiling SubQ Harness"
-description: "Agent Accelerator 1.0 is a zero-vendor-SDK TypeScript AI agent framework for Bun featuring durable sessions, persistent sub-agents, and scheduled actions."
+description: "An unofficial chat app and agent harness for Subquadratic's 4M-context subq-savant-1.4 model, featuring web search, deep research, scheduled actions, project file tools, and GPQA Diamond evaluation."
 authors:
   - name: "Akshat Dwivedi"
     affiliation: "Researcher"
@@ -13,11 +13,15 @@ authors:
 # SubQ Harness
 
 >[!caution] Important
->This project is built for the: [The Contextmaxxing Competition](https://subq.ai/contextmax) by [Subquadratic](https://subq.ai/).
+>This is just a project built for the: [The Contextmaxxing Competition](https://subq.ai/contextmax) hosted by [Subquadratic](https://subq.ai/).
 
 ---
 
-SubQ Harness is an **unofficial** chat app and agent harness for `subq-savant-1.4`, the model from [Subquadratic](https://subq.ai/). It runs on top of [Agent Accelerator](https://github.com/sashvat-bharat/agent-accelerator), which handles the agent loop, tool calls, sub agents and saved sessions. Everything you see is the part I built around it: the chat, the tools, the approval prompts, the scheduled actions page and the research view.
+[SubQ Harness](https://github.com/akshat-dwivedi-52/subq-harness) is an **unofficial** chat app and agent harness built for `subq-savant-1.4`, the model developed by [Subquadratic](https://subq.ai/).
+
+---
+
+It runs on top of [Agent Accelerator](https://github.com/sashvat-bharat/agent-accelerator), which handles the agent loop, tool calls, sub agents and saved sessions. Everything you see is the part I built around it: the chat, the tools, the approval prompts, the scheduled actions page and the research view.
 
 It only talks to one model. The name is hard-coded, because there is nothing else to pick.
 
@@ -162,7 +166,11 @@ The questions are not in the repo. The dataset is gated, and its authors ask tha
 
 ## Run it
 
+The source code is on GitHub at [akshat-dwivedi-52/subq-harness](https://github.com/akshat-dwivedi-52/subq-harness):
+
 ```bash
+git clone https://github.com/akshat-dwivedi-52/subq-harness.git
+cd subq-harness
 bun install
 bun run dev        # http://localhost:3000
 ```
