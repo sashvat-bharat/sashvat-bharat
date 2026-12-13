@@ -1,9 +1,27 @@
 'use client';
 
-import { useEffect, useRef } from 'react';
+import { X } from 'lucide-react';
+import { memo, useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
+import CustomVideoPlayer, {
+  type CustomVideoPlayerProps,
+  type VideoSource,
+} from './CustomVideoPlayer';
 
 interface ArticleContentProps {
   htmlContent: string;
+}
+
+interface VideoMount {
+  id: string;
+  container: HTMLElement;
+  props: CustomVideoPlayerProps;
+}
+
+interface LightboxImage {
+  src: string;
+  alt: string;
+  caption?: string;
 }
 
 const COPIED_RESET_MS = 2000;
@@ -33,8 +51,57 @@ function getCopyText(block: HTMLElement): string {
   return latex ? `$$\n${latex}\n$$` : '';
 }
 
+function parseVideoMountProps(el: HTMLElement): CustomVideoPlayerProps {
+  let sources: VideoSource[] = [];
+  if (el.dataset.videoSources) {
+    try {
+      const parsed = JSON.parse(el.dataset.videoSources);
+      if (Array.isArray(parsed)) {
+        sources = parsed.filter(
+          (item): item is VideoSource =>
+            typeof item === 'object' && item !== null && typeof item.src === 'string',
+        );
+      }
+    } catch {
+      sources = [];
+    }
+  }
+
+  return {
+    src: el.dataset.videoSrc || undefined,
+    sources,
+    poster: el.dataset.videoPoster || undefined,
+    alt: el.dataset.videoAlt || undefined,
+    title: el.dataset.videoTitle || undefined,
+    autoplay: el.dataset.videoAutoplay === 'true',
+    loop: el.dataset.videoLoop === 'true',
+    muted: el.dataset.videoMuted === 'true',
+    width: el.dataset.videoWidth || undefined,
+  };
+}
+
+/** Isolated inner HTML node so portal/lightbox re-renders never overwrite DOM enhancements. */
+const MarkdownHtmlBody = memo(function MarkdownHtmlBody({
+  htmlContent,
+  contentRef,
+}: {
+  htmlContent: string;
+  contentRef: React.RefObject<HTMLDivElement | null>;
+}) {
+  return (
+    <div
+      ref={contentRef}
+      className='content'
+      // biome-ignore lint/security/noDangerouslySetInnerHtml: htmlContent is escaped/sanitized by the custom markdown parser
+      dangerouslySetInnerHTML={{ __html: htmlContent }}
+    />
+  );
+});
+
 export default function ArticleContent({ htmlContent }: ArticleContentProps) {
   const contentRef = useRef<HTMLDivElement>(null);
+  const [videoMounts, setVideoMounts] = useState<VideoMount[]>([]);
+  const [lightboxImage, setLightboxImage] = useState<LightboxImage | null>(null);
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: re-run DOM enhancement when rendered markdown changes (client-side navigation between articles)
   useEffect(() => {
@@ -60,47 +127,135 @@ export default function ArticleContent({ htmlContent }: ArticleContentProps) {
       heading.prepend(anchor);
     }
 
-    // One delegated listener serves every copy button.
+    // Mark non-linked content images as zoomable for lightbox interaction
+    for (const img of root.querySelectorAll<HTMLImageElement>('img')) {
+      if (!img.closest('a') && !img.classList.contains('md-inline-img')) {
+        img.dataset.zoomable = 'true';
+      }
+    }
+
+    // Collect custom video player mount points
+    const mounts: VideoMount[] = [];
+    const videoNodes = root.querySelectorAll<HTMLElement>('.md-video-player');
+    videoNodes.forEach((node, index) => {
+      let host = node.querySelector<HTMLElement>(':scope > .md-video-mount');
+      if (!host) {
+        host = document.createElement('div');
+        host.className = 'md-video-mount';
+        node.replaceChildren(host);
+      }
+      mounts.push({
+        id: `sb-video-${index}`,
+        container: host,
+        props: parseVideoMountProps(node),
+      });
+    });
+    setVideoMounts(mounts);
+
+    // One delegated listener serves copy buttons and image lightbox clicks.
     const resetTimers = new Map<HTMLElement, number>();
 
     const onClick = async (event: MouseEvent) => {
       if (!(event.target instanceof Element)) return;
 
       const button = event.target.closest<HTMLElement>('.copy_btn');
-      const block = button?.parentElement;
-      if (!button || !block) return;
+      if (button) {
+        const block = button.parentElement;
+        if (!block) return;
 
-      try {
-        await navigator.clipboard.writeText(getCopyText(block));
-      } catch (err) {
-        console.error('Failed to copy to clipboard', err);
+        try {
+          await navigator.clipboard.writeText(getCopyText(block));
+        } catch (err) {
+          console.error('Failed to copy to clipboard', err);
+          return;
+        }
+
+        button.dataset.copied = '';
+        window.clearTimeout(resetTimers.get(button));
+        resetTimers.set(
+          button,
+          window.setTimeout(() => {
+            delete button.dataset.copied;
+            resetTimers.delete(button);
+          }, COPIED_RESET_MS),
+        );
         return;
       }
 
-      button.dataset.copied = '';
-      window.clearTimeout(resetTimers.get(button));
-      resetTimers.set(
-        button,
-        window.setTimeout(() => {
-          delete button.dataset.copied;
-          resetTimers.delete(button);
-        }, COPIED_RESET_MS),
-      );
+      const img = event.target.closest<HTMLImageElement>('img[data-zoomable="true"]');
+      if (img && root.contains(img) && img.currentSrc) {
+        const figure = img.closest('figure');
+        const figcaption = figure?.querySelector('figcaption')?.textContent?.trim();
+        setLightboxImage({
+          src: img.currentSrc || img.src,
+          alt: img.alt || '',
+          caption: figcaption || img.title || img.alt || undefined,
+        });
+      }
     };
 
     root.addEventListener('click', onClick);
     return () => {
       root.removeEventListener('click', onClick);
       for (const timer of resetTimers.values()) window.clearTimeout(timer);
+      setVideoMounts([]);
     };
   }, [htmlContent]);
 
+  useEffect(() => {
+    if (!lightboxImage) return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        setLightboxImage(null);
+      }
+    };
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    document.addEventListener('keydown', onKeyDown);
+    return () => {
+      document.body.style.overflow = prevOverflow;
+      document.removeEventListener('keydown', onKeyDown);
+    };
+  }, [lightboxImage]);
+
   return (
-    <div
-      ref={contentRef}
-      className='content'
-      // biome-ignore lint/security/noDangerouslySetInnerHtml: htmlContent is escaped/sanitized by the custom markdown parser
-      dangerouslySetInnerHTML={{ __html: htmlContent }}
-    />
+    <>
+      <MarkdownHtmlBody htmlContent={htmlContent} contentRef={contentRef} />
+
+      {videoMounts.map((mount) =>
+        createPortal(<CustomVideoPlayer {...mount.props} />, mount.container, mount.id),
+      )}
+
+      {lightboxImage && (
+        <div
+          className='sb-lightbox'
+          role='dialog'
+          aria-modal='true'
+          aria-label={lightboxImage.caption || 'Expanded image view'}
+        >
+          <button
+            type='button'
+            className='sb-lightbox-backdrop'
+            aria-label='Close expanded image'
+            onClick={() => setLightboxImage(null)}
+          />
+          <button
+            type='button'
+            className='sb-lightbox-close'
+            aria-label='Close image'
+            onClick={() => setLightboxImage(null)}
+          >
+            <X size={18} />
+          </button>
+          <div className='sb-lightbox-content'>
+            {/* biome-ignore lint/performance/noImgElement: lightbox displays dynamic arbitrary markdown image URLs */}
+            <img src={lightboxImage.src} alt={lightboxImage.alt} className='sb-lightbox-img' />
+            {lightboxImage.caption && (
+              <p className='sb-lightbox-caption'>{lightboxImage.caption}</p>
+            )}
+          </div>
+        </div>
+      )}
+    </>
   );
 }

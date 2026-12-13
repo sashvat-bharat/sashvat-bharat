@@ -1,0 +1,48 @@
+<svg width="1200" height="600" viewBox="0 0 1200 600" fill="none" xmlns="http://www.w3.org/2000/svg">
+  <rect width="1200" height="600" fill="#0A0A0A"/>
+  <g opacity="0.16">
+    <path d="M0 120H1200M0 240H1200M0 360H1200M0 480H1200" stroke="#2E2E2E" stroke-width="1"/>
+    <path d="M150 0V600M300 0V600M450 0V600M600 0V600M750 0V600M900 0V600M1050 0V600" stroke="#2E2E2E" stroke-width="1"/>
+  </g>
+  <text x="64" y="76" fill="#A0A0A0" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="14" letter-spacing="1.5">SASHVAT BHARAT · MARKDOWN RENDERING PIPELINE</text>
+  <rect x="64" y="132" width="230" height="148" rx="10" fill="#141414" stroke="#2E2E2E" stroke-width="1.5"/>
+  <text x="88" y="170" fill="#F95015" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="12">01 · SOURCE</text>
+  <text x="88" y="204" fill="#F5F5F5" font-family="system-ui, -apple-system, sans-serif" font-size="20" font-weight="500">Markdown Input</text>
+  <text x="88" y="234" fill="#A0A0A0" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="13">![alt](media) · &lt;video&gt;</text>
+
+  <path d="M294 206H358" stroke="#4D4D4D" stroke-width="1.5"/>
+  <polygon points="358,201 368,206 358,211" fill="#F95015"/>
+
+  <rect x="368" y="132" width="230" height="148" rx="10" fill="#141414" stroke="#2E2E2E" stroke-width="1.5"/>
+  <text x="392" y="170" fill="#F95015" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="12">02 · PARSER</text>
+  <text x="392" y="204" fill="#F5F5F5" font-family="system-ui, -apple-system, sans-serif" font-size="20" font-weight="500">AST &amp; Sanitizer</text>
+  <text x="392" y="234" fill="#A0A0A0" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="13">ImageNode · VideoNode</text>
+
+  <path d="M598 206H662" stroke="#4D4D4D" stroke-width="1.5"/>
+  <polygon points="662,201 672,206 662,211" fill="#F95015"/>
+
+  <rect x="672" y="132" width="230" height="148" rx="10" fill="#141414" stroke="#2E2E2E" stroke-width="1.5"/>
+  <text x="696" y="170" fill="#F95015" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="12">03 · HYDRATION</text>
+  <text x="696" y="204" fill="#F5F5F5" font-family="system-ui, -apple-system, sans-serif" font-size="20" font-weight="500">React Portals</text>
+  <text x="696" y="234" fill="#A0A0A0" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="13">ArticleContent.tsx</text>
+
+  <path d="M902 206H946" stroke="#4D4D4D" stroke-width="1.5"/>
+  <path d="M946 206V162H974" stroke="#4D4D4D" stroke-width="1.5"/>
+  <path d="M946 206V250H974" stroke="#4D4D4D" stroke-width="1.5"/>
+
+  <rect x="974" y="122" width="162" height="76" rx="10" fill="#181818" stroke="#F95015" stroke-opacity="0.7" stroke-width="1.5"/>
+  <text x="994" y="156" fill="#F5F5F5" font-family="system-ui, -apple-system, sans-serif" font-size="16" font-weight="500">Figure + Zoom</text>
+  <text x="994" y="178" fill="#A0A0A0" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="12">Lightbox modal</text>
+
+  <rect x="974" y="214" width="162" height="76" rx="10" fill="#181818" stroke="#F95015" stroke-opacity="0.7" stroke-width="1.5"/>
+  <text x="994" y="248" fill="#F5F5F5" font-family="system-ui, -apple-system, sans-serif" font-size="16" font-weight="500">Video Player</text>
+  <text x="994" y="270" fill="#A0A0A0" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="12">Custom controls</text>
+
+  <rect x="64" y="348" width="1072" height="172" rx="10" fill="#111111" stroke="#2E2E2E" stroke-width="1.5"/>
+  <circle cx="96" cy="382" r="5" fill="#F95015"/>
+  <text x="114" y="387" fill="#F5F5F5" font-family="system-ui, -apple-system, sans-serif" font-size="16" font-weight="500">Consistent Editorial Surface</text>
+  <text x="96" y="424" fill="#A0A0A0" font-family="system-ui, -apple-system, sans-serif" font-size="15">Both image figures and custom video players inherit --radius (10px), --border-primary, --gap-lg vertical rhythm,</text>
+  <text x="96" y="450" fill="#A0A0A0" font-family="system-ui, -apple-system, sans-serif" font-size="15">Geist Sans UI chrome, Geist Mono tabular timestamps, and --orange-primary (#f95015) interactive progress accents.</text>
+  <rect x="96" y="478" width="1008" height="4" rx="2" fill="#262626"/>
+  <rect x="96" y="478" width="640" height="4" rx="2" fill="#F95015"/>
+</svg>
