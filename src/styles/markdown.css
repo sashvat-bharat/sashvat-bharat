@@ -924,14 +924,26 @@
 }
 
 .sb-video-player {
+  --sb-edge: 12px;
+  --sb-pad-bottom: 10px;
+  --sb-btn: 32px;
+  --sb-radius: 8px;
+  --sb-border: rgba(15, 14, 13, 0.22);
+  --sb-shadow: 0 1px 2px rgba(15, 14, 13, 0.06), 0 4px 14px -2px rgba(15, 14, 13, 0.1);
+
   position: relative;
   width: 100%;
-  max-width: 100%;
+  /* Never taller than 75vh: a tall video makes the player narrower instead of padding
+     it with bars. --sb-video-ar is the video's real width / height (see .sb-video-element);
+     the 2px is the border. */
+  max-width: min(100%, calc(75vh * var(--sb-video-ar, 1.77778) + 2px));
   margin-inline: auto;
   overflow: hidden;
-  border: 1px solid var(--border-primary);
-  border-radius: var(--radius);
-  background-color: #0a0a0a;
+  /* No fill of its own: a dark fill under a clipped, rounded video bleeds through the
+     half-covered pixels along the corners as a dark arc (see .sb-video-element). */
+  border: 1px solid var(--sb-border);
+  border-radius: var(--sb-radius);
+  box-shadow: var(--sb-shadow);
   color: #f5f5f5;
   font-family:
     var(--font-geist-sans), -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
@@ -939,36 +951,49 @@
   -webkit-tap-highlight-color: transparent;
 }
 
-.sb-video-player:focus-visible {
-  outline: 2px solid var(--text-primary);
-  outline-offset: 2px;
+[data-theme="dark"] .sb-video-player {
+  --sb-border: var(--border-primary);
+  --sb-shadow: 0 1px 2px rgba(0, 0, 0, 0.4), 0 6px 20px rgba(0, 0, 0, 0.5);
 }
 
-.sb-video-player.is-fullscreen {
-  display: flex;
-  align-items: center;
-  justify-content: center;
+.sb-video-player.is-fullscreen,
+.sb-video-player:fullscreen {
   width: 100%;
+  max-width: none;
   height: 100%;
   border: none;
   border-radius: 0;
+  box-shadow: none;
+  background-color: #000000;
 }
 
+/* The video sizes the player, so the player is exactly the picture plus its border and the
+   fit is exact: no sliver of background can show next to the picture. The ratio is set
+   from the video's real size once its metadata loads; until then 16:9 reserves the space,
+   so the page does not jump when the video arrives. */
 .sb-video-element {
   display: block;
   width: 100%;
   height: auto;
-  max-height: 75vh;
-  background-color: #0a0a0a;
+  aspect-ratio: var(--sb-video-ar, 1.77778);
+  background-color: transparent;
   object-fit: contain;
 }
 
-.sb-video-player.is-fullscreen .sb-video-element {
-  width: 100%;
-  height: 100%;
-  max-height: none;
+/* The dark fill only exists until the first frame is on screen. */
+.sb-video-player:not(.has-frame) .sb-video-element {
+  background-color: #0a0a0a;
 }
 
+.sb-video-player.is-fullscreen .sb-video-element,
+.sb-video-player:fullscreen .sb-video-element {
+  position: absolute;
+  inset: 0;
+  height: 100%;
+  aspect-ratio: auto;
+}
+
+/* Click surface over the picture */
 .sb-video-hitarea {
   position: absolute;
   inset: 0;
@@ -978,6 +1003,7 @@
   padding: 0;
   border: none;
   background: transparent;
+  outline: none;
   cursor: pointer;
 }
 
@@ -985,6 +1011,8 @@
   cursor: none;
 }
 
+/* Big play / replay badge. Always mounted so it can fade, and click-through so the
+   surface underneath owns click and double-click. */
 .sb-video-center-play {
   position: absolute;
   top: 50%;
@@ -994,33 +1022,39 @@
   place-items: center;
   width: 56px;
   height: 56px;
-  padding: 0;
   border: 1px solid rgba(255, 255, 255, 0.22);
   border-radius: 50%;
   background-color: rgba(14, 14, 13, 0.68);
   backdrop-filter: blur(12px);
   color: #ffffff;
-  cursor: pointer;
-  transform: translate(-50%, -50%) scale(1);
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  translate: -50% -50%;
+  scale: 0.88;
   transition:
-    transform var(--duration-fast) var(--ease-out),
+    opacity var(--duration-fast) var(--ease-out),
+    scale var(--duration-fast) var(--ease-out),
     background-color var(--duration-fast) var(--ease-out),
-    border-color var(--duration-fast) var(--ease-out);
+    border-color var(--duration-fast) var(--ease-out),
+    visibility 0s linear var(--duration-fast);
 }
 
-.sb-video-center-play:hover {
-  background-color: rgba(14, 14, 13, 0.86);
+.sb-video-center-play.is-visible {
+  opacity: 1;
+  visibility: visible;
+  scale: 1;
+  transition-delay: 0s;
+}
+
+.sb-video-hitarea:hover ~ .sb-video-center-play.is-visible {
   border-color: rgba(255, 255, 255, 0.36);
-  transform: translate(-50%, -50%) scale(1.06);
+  background-color: rgba(14, 14, 13, 0.86);
+  scale: 1.06;
 }
 
-.sb-video-center-play:active {
-  transform: translate(-50%, -50%) scale(0.96);
-}
-
-.sb-video-center-play:focus-visible {
-  outline: 2px solid #ffffff;
-  outline-offset: 3px;
+.sb-video-hitarea:active ~ .sb-video-center-play.is-visible {
+  scale: 0.96;
 }
 
 .sb-video-play-glyph {
@@ -1032,7 +1066,7 @@
   top: 50%;
   left: 50%;
   z-index: 3;
-  transform: translate(-50%, -50%);
+  translate: -50% -50%;
   pointer-events: none;
 }
 
@@ -1062,7 +1096,7 @@
   justify-content: center;
   gap: 12px;
   padding: 24px;
-  background-color: rgba(10, 10, 10, 0.88);
+  background-color: rgba(10, 10, 10, 0.94);
   text-align: center;
 }
 
@@ -1091,7 +1125,13 @@
   background-color: rgba(255, 255, 255, 0.18);
 }
 
-/* Bottom control bar */
+.sb-video-retry-btn:focus-visible {
+  outline: 2px solid #ffffff;
+  outline-offset: 2px;
+}
+
+/* ── Control bar ── */
+
 .sb-video-controls {
   position: absolute;
   right: 0;
@@ -1100,12 +1140,19 @@
   z-index: 3;
   display: flex;
   flex-direction: column;
-  gap: 6px;
-  padding: 28px 12px 10px 12px;
+  gap: 4px;
+  padding: 20px var(--sb-edge) var(--sb-pad-bottom);
+  /* A light, eased scrim: the stops follow a smooth curve so there is no visible top edge
+     to the shadow. Legibility of the icons on a bright frame comes from the small
+     drop-shadows below, not from darkening the picture. */
   background: linear-gradient(
     to top,
-    rgba(0, 0, 0, 0.82) 0%,
-    rgba(0, 0, 0, 0.42) 58%,
+    rgba(0, 0, 0, 0.42) 0%,
+    rgba(0, 0, 0, 0.36) 14%,
+    rgba(0, 0, 0, 0.26) 32%,
+    rgba(0, 0, 0, 0.15) 52%,
+    rgba(0, 0, 0, 0.06) 74%,
+    rgba(0, 0, 0, 0.015) 90%,
     transparent 100%
   );
   opacity: 0;
@@ -1116,20 +1163,29 @@
     transform var(--duration-fast) var(--ease-out);
 }
 
+/* :has(:focus-visible), not :focus-within. A mouse click focuses the button it lands on,
+   which would otherwise pin the bar open for good. Keyboard focus still keeps it up. */
 .sb-video-player.controls-visible .sb-video-controls,
-.sb-video-player:focus-within .sb-video-controls {
+.sb-video-player:has(:focus-visible) .sb-video-controls {
   opacity: 1;
   pointer-events: auto;
   transform: translateY(0);
 }
 
-/* Timeline scrubber */
+.sb-video-player.has-error .sb-video-controls {
+  opacity: 0;
+  pointer-events: none;
+}
+
+/* ── Timeline ── */
+
 .sb-video-scrubber {
   position: relative;
   display: flex;
   align-items: center;
   width: 100%;
-  height: 18px;
+  height: 20px;
+  outline: none;
   cursor: pointer;
   touch-action: none;
 }
@@ -1140,12 +1196,15 @@
   height: 3px;
   overflow: hidden;
   border-radius: 999px;
-  background-color: rgba(255, 255, 255, 0.24);
+  background-color: rgba(255, 255, 255, 0.34);
+  box-shadow: 0 0 0 0.5px rgba(0, 0, 0, 0.14);
   transition: height var(--duration-fast) var(--ease-out);
 }
 
-.sb-video-scrubber:focus-visible {
-  outline: none;
+.sb-video-scrubber:hover .sb-video-track,
+.sb-video-scrubber:focus-visible .sb-video-track,
+.sb-video-player.is-scrubbing .sb-video-track {
+  height: 5px;
 }
 
 .sb-video-scrubber:focus-visible .sb-video-track {
@@ -1153,50 +1212,63 @@
   outline-offset: 2px;
 }
 
-.sb-video-scrubber:hover .sb-video-track,
-.sb-video-scrubber:focus-visible .sb-video-track {
-  height: 5px;
-}
-
-.sb-video-buffered {
-  position: absolute;
-  top: 0;
-  bottom: 0;
-  left: 0;
-  background-color: rgba(255, 255, 255, 0.34);
-  pointer-events: none;
-}
-
+/* timeupdate only fires about four times a second; a short linear transition turns
+   those steps into smooth motion. It is switched off while dragging. */
+.sb-video-buffered,
 .sb-video-progress {
   position: absolute;
   top: 0;
   bottom: 0;
   left: 0;
-  background-color: var(--orange-primary);
   pointer-events: none;
+  transition: width 250ms linear;
+}
+
+.sb-video-buffered {
+  background-color: rgba(255, 255, 255, 0.34);
+}
+
+.sb-video-progress {
+  background-color: var(--orange-primary);
+}
+
+.sb-video-player.is-scrubbing .sb-video-progress {
+  transition: none;
 }
 
 .sb-video-thumb {
   position: absolute;
   top: 50%;
-  width: 11px;
-  height: 11px;
+  width: 12px;
+  height: 12px;
   border-radius: 50%;
   background-color: #ffffff;
   box-shadow: 0 1px 4px rgba(0, 0, 0, 0.45);
   transform: translate(-50%, -50%) scale(0);
-  transition: transform var(--duration-fast) var(--ease-out);
+  transition:
+    transform var(--duration-fast) var(--ease-out),
+    left 250ms linear;
   pointer-events: none;
 }
 
+.sb-video-player.is-scrubbing .sb-video-thumb {
+  transition: transform var(--duration-fast) var(--ease-out);
+}
+
 .sb-video-scrubber:hover .sb-video-thumb,
-.sb-video-scrubber:focus-visible .sb-video-thumb {
+.sb-video-scrubber:focus-visible .sb-video-thumb,
+.sb-video-player.is-scrubbing .sb-video-thumb {
   transform: translate(-50%, -50%) scale(1);
 }
 
+/* Time bubble above the pointer. --tip-chars sizes the clamp, so the bubble stops at the
+   edges of the bar instead of being cut off by the player. */
 .sb-video-seek-tooltip {
+  --tip-half: calc(var(--tip-chars, 4) * 0.5ch + 7px);
+
   position: absolute;
-  bottom: 20px;
+  bottom: 22px;
+  left: clamp(var(--tip-half), var(--tip-x, 0%), calc(100% - var(--tip-half)));
   padding: 2px 6px;
   border: 1px solid rgba(255, 255, 255, 0.16);
   border-radius: 4px;
@@ -1207,30 +1279,35 @@
   font-variant-numeric: tabular-nums;
   line-height: 1.4;
   white-space: nowrap;
-  transform: translateX(-50%);
+  translate: -50% 0;
   pointer-events: none;
 }
+
+/* ── Buttons row ── */
 
 .sb-video-controls-row {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 8px;
+  min-width: 0;
 }
 
 .sb-video-controls-left,
 .sb-video-controls-right {
   display: flex;
   align-items: center;
-  gap: 4px;
+  gap: 2px;
+  min-width: 0;
 }
 
 .sb-video-btn {
   display: inline-flex;
+  flex-shrink: 0;
   align-items: center;
   justify-content: center;
-  min-width: 30px;
-  height: 30px;
+  min-width: var(--sb-btn);
+  height: var(--sb-btn);
   padding: 0 6px;
   border: none;
   border-radius: 6px;
@@ -1241,6 +1318,11 @@
   transition:
     background-color var(--duration-fast) var(--ease-out),
     color var(--duration-fast) var(--ease-out);
+}
+
+/* Keeps white icons and labels readable over a bright frame with the lighter scrim. */
+.sb-video-icon {
+  filter: drop-shadow(0 1px 1.5px rgba(0, 0, 0, 0.4));
 }
 
 .sb-video-btn:hover {
@@ -1257,6 +1339,8 @@
   outline-offset: 1px;
 }
 
+/* ── Volume ── */
+
 .sb-video-volume-group {
   display: flex;
   align-items: center;
@@ -1270,99 +1354,151 @@
   opacity: 0;
   transition:
     width var(--duration-fast) var(--ease-out),
-    opacity var(--duration-fast) var(--ease-out),
-    margin-left var(--duration-fast) var(--ease-out);
+    opacity var(--duration-fast) var(--ease-out);
 }
 
+/* Open on hover, on keyboard focus, and for the whole length of a drag. */
 .sb-video-volume-group:hover .sb-video-volume-slider-wrap,
-.sb-video-volume-group:focus-within .sb-video-volume-slider-wrap {
-  width: 68px;
-  margin-left: 4px;
-  margin-right: 4px;
+.sb-video-volume-group:has(:focus-visible) .sb-video-volume-slider-wrap,
+.sb-video-volume-group.is-dragging .sb-video-volume-slider-wrap {
+  width: 76px;
   opacity: 1;
 }
 
+/* The input is a tall, transparent hit area; the visible track and thumb are drawn by the
+   pseudo-elements. The fill stops at the thumb's centre, so thumb and fill always agree. */
 .sb-video-volume-slider {
+  --vol-thumb: 12px;
+  --vol-fill: calc(var(--vol-thumb) / 2 + (100% - var(--vol-thumb)) * var(--volume-ratio, 1));
+
   -webkit-appearance: none;
   appearance: none;
-  width: 64px;
+  flex: none;
+  width: 72px;
+  height: 20px;
+  margin: 0 2px;
+  background: transparent;
+  outline: none;
+  cursor: pointer;
+}
+
+.sb-video-volume-slider::-webkit-slider-runnable-track {
   height: 3px;
   border-radius: 999px;
   background: linear-gradient(
     to right,
-    #ffffff 0%,
-    #ffffff var(--volume-pct, 100%),
-    rgba(255, 255, 255, 0.28) var(--volume-pct, 100%),
-    rgba(255, 255, 255, 0.28) 100%
+    #ffffff var(--vol-fill),
+    rgba(255, 255, 255, 0.28) var(--vol-fill)
   );
-  outline: none;
-  cursor: pointer;
 }
 
 .sb-video-volume-slider::-webkit-slider-thumb {
   -webkit-appearance: none;
   appearance: none;
-  width: 10px;
-  height: 10px;
-  border-radius: 50%;
-  background: #ffffff;
-  cursor: pointer;
-}
-
-.sb-video-volume-slider::-moz-range-thumb {
-  width: 10px;
-  height: 10px;
+  width: var(--vol-thumb);
+  height: var(--vol-thumb);
+  margin-top: calc((3px - var(--vol-thumb)) / 2);
   border: none;
   border-radius: 50%;
   background: #ffffff;
-  cursor: pointer;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.45);
+  transition: transform var(--duration-fast) var(--ease-out);
 }
+
+.sb-video-volume-slider::-moz-range-track {
+  height: 3px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.28);
+}
+
+.sb-video-volume-slider::-moz-range-progress {
+  height: 3px;
+  border-radius: 999px;
+  background: #ffffff;
+}
+
+.sb-video-volume-slider::-moz-range-thumb {
+  box-sizing: border-box;
+  width: var(--vol-thumb);
+  height: var(--vol-thumb);
+  border: none;
+  border-radius: 50%;
+  background: #ffffff;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.45);
+  transition: transform var(--duration-fast) var(--ease-out);
+}
+
+.sb-video-volume-slider:hover::-webkit-slider-thumb,
+.sb-video-volume-slider:focus-visible::-webkit-slider-thumb {
+  transform: scale(1.2);
+}
+
+.sb-video-volume-slider:hover::-moz-range-thumb,
+.sb-video-volume-slider:focus-visible::-moz-range-thumb {
+  transform: scale(1.2);
+}
+
+/* ── Time ── */
 
 .sb-video-time {
   display: inline-flex;
+  flex-shrink: 0;
   align-items: center;
   gap: 4px;
-  margin-left: 4px;
+  margin-left: 6px;
   color: rgba(255, 255, 255, 0.9);
   font-family: var(--font-geist-mono), ui-monospace, monospace;
   font-size: 12px;
   font-variant-numeric: tabular-nums;
   letter-spacing: -0.01em;
   white-space: nowrap;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.4);
 }
 
 .sb-video-time-sep,
 .sb-video-time-total {
-  color: rgba(255, 255, 255, 0.56);
+  color: rgba(255, 255, 255, 0.74);
 }
 
-.sb-video-speed-wrap {
-  position: relative;
-}
+/* ── Playback speed ── */
 
 .sb-video-speed-btn {
+  min-width: 44px;
   font-family: var(--font-geist-mono), ui-monospace, monospace;
   font-size: 12px;
   font-variant-numeric: tabular-nums;
 }
 
+/* Sits next to the control bar, not inside it, so the player can size and scroll it. */
 .sb-video-speed-menu {
   position: absolute;
-  right: 0;
-  bottom: calc(100% + 8px);
+  right: var(--sb-edge);
+  bottom: calc(var(--sb-pad-bottom) + var(--sb-btn) + 8px);
   z-index: 5;
   display: flex;
   flex-direction: column;
-  min-width: 68px;
+  min-width: 72px;
+  max-height: calc(100% - var(--sb-pad-bottom) - var(--sb-btn) - 20px);
   padding: 4px;
+  overflow-y: auto;
   border: 1px solid rgba(255, 255, 255, 0.16);
   border-radius: 8px;
   background-color: rgba(14, 14, 13, 0.92);
   backdrop-filter: blur(12px);
   box-shadow: 0 8px 24px rgba(0, 0, 0, 0.36);
+  scrollbar-color: rgba(255, 255, 255, 0.3) transparent;
+  animation: sb-video-menu-in var(--duration-fast) var(--ease-out);
+}
+
+@keyframes sb-video-menu-in {
+  from {
+    opacity: 0;
+    translate: 0 4px;
+  }
 }
 
 .sb-video-speed-option {
+  flex-shrink: 0;
   padding: 5px 10px;
   border: none;
   border-radius: 5px;
@@ -1371,7 +1507,7 @@
   font-family: var(--font-geist-mono), ui-monospace, monospace;
   font-size: 12px;
   font-variant-numeric: tabular-nums;
-  text-align: right;
+  text-align: left;
   cursor: pointer;
   transition: background-color var(--duration-fast) var(--ease-out);
 }
@@ -1381,9 +1517,76 @@
   color: #ffffff;
 }
 
+.sb-video-speed-option:focus-visible {
+  outline: 2px solid #ffffff;
+  outline-offset: -2px;
+}
+
 .sb-video-speed-option.is-active {
   color: var(--orange-primary);
   font-weight: 600;
+}
+
+/* ── Player: small screens, touch and reduced motion ── */
+
+@media (max-width: 640px) {
+  .sb-video-player {
+    --sb-edge: 8px;
+    --sb-pad-bottom: 8px;
+  }
+
+  .sb-video-center-play {
+    width: 48px;
+    height: 48px;
+  }
+
+  .sb-video-controls {
+    padding-top: 16px;
+  }
+
+  .sb-video-time {
+    margin-left: 2px;
+    font-size: 11px;
+  }
+}
+
+/* No hover on touch screens, and the system owns the volume there. */
+@media (max-width: 640px), (hover: none) {
+  .sb-video-volume-slider-wrap {
+    display: none;
+  }
+}
+
+@media (pointer: coarse) {
+  .sb-video-player {
+    --sb-btn: 40px;
+  }
+
+  .sb-video-scrubber {
+    height: 28px;
+  }
+
+  .sb-video-seek-tooltip {
+    bottom: 28px;
+  }
+
+  .sb-video-speed-option {
+    padding: 9px 12px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sb-video-player * {
+    transition: none;
+  }
+
+  .sb-video-speed-menu {
+    animation: none;
+  }
+
+  .sb-video-spinner-ring {
+    animation-duration: 1.8s;
+  }
 }
 
 /* ── Image Lightbox ── */
@@ -1464,25 +1667,6 @@
   font-size: var(--font-size-sm);
   line-height: 1.5;
   text-align: center;
-}
-
-@media (max-width: 640px) {
-  .sb-video-center-play {
-    width: 48px;
-    height: 48px;
-  }
-
-  .sb-video-controls {
-    padding: 22px 8px 8px 8px;
-  }
-
-  .sb-video-volume-slider-wrap {
-    display: none;
-  }
-
-  .sb-video-time {
-    font-size: 11px;
-  }
 }
 
 /* ── Horizontal rule ──
