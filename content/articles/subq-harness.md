@@ -12,8 +12,8 @@ authors:
 
 # SubQ Harness
 
->[!caution] Important
->This is just a project built for the: [The Contextmaxxing Competition](https://subq.ai/contextmax) hosted by [Subquadratic](https://subq.ai/).
+>[!caution] NOTE:
+>A newer article is available: [SubQ Harness Revamped](https://sashvat.com/articles/subq-harness-revamped)
 
 ---
 
